@@ -4138,5 +4138,98 @@ render();
 maybeNotify();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)maybeNotify();});
 </script>
+<script>
+/* ---------- Web unlock (paywall). The Android app is unaffected. ---------- */
+(function(){
+  if(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform())return;
+  var ACC='trinitymate-access', DATA='trinitymate-v1', BUY='https://moniuet.github.io/mcas-eds-pots/buy.html';
+  var A='23456789ABCDEFGHJKLMNPQRSTUVWXYZ', SALT='trinitymate-unlock-2026|';
+  function get(k){try{return localStorage.getItem(k);}catch(e){return null;}}
+  function set(k,v){try{localStorage.setItem(k,v);}catch(e){}}
+  function clean(k){k=String(k||'').toUpperCase().replace(/[^0-9A-Z]/g,'');if(k.indexOf('TM')===0)k=k.slice(2);return k;}
+  function check(raw){
+    var k=clean(raw);
+    if(k.length!==12)return Promise.resolve(false);
+    for(var i=0;i<12;i++)if(A.indexOf(k[i])<0)return Promise.resolve(false);
+    var body=k.slice(0,8), want=k.slice(8);
+    if(!(window.crypto&&crypto.subtle))return Promise.resolve(null);
+    return crypto.subtle.digest('SHA-256',new TextEncoder().encode(SALT+body)).then(function(buf){
+      var b=new Uint8Array(buf), n=(b[0]<<16)|(b[1]<<8)|b[2], out='';
+      for(var i=0;i<4;i++)out+=A[(n>>(19-5*i))&31];
+      return out===want;
+    });
+  }
+  /* First run of this version: anyone who already has data keeps full access. */
+  var acc=get(ACC);
+  if(!acc){acc=get(DATA)?'legacy':'locked';set(ACC,acc);}
+  /* Unlock links: ...trinitymate/?unlock=TM-XXXX-XXXX-XXXX */
+  var qs=null;try{qs=new URLSearchParams(location.search).get('unlock');}catch(e){}
+  /* Keep the unlock code in the address, so "Add to Home Screen" on iPhone
+     (which has its own storage) opens already unlocked. */
+  var LEGACY='TM-239X-WL6T-HKUZ';
+  function keepKey(k){
+    try{
+      var key=clean(k);if(!key)return;
+      var nice='TM-'+key.slice(0,4)+'-'+key.slice(4,8)+'-'+key.slice(8);
+      var u=location.pathname+'?unlock='+nice+location.hash;
+      history.replaceState(null,'',u);
+      var old=document.querySelector('link[rel=manifest]');
+      var icon=null;try{var om=old&&old.href;}catch(e){}
+      var man={name:"TrinityMate: MCAS, EDS & POTS",short_name:"TrinityMate",start_url:location.origin+location.pathname+'?unlock='+nice,display:"standalone",background_color:"#F7F5FA",theme_color:"#5E4B7E",
+        icons:[{src:'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512"><rect width="512" height="512" rx="112" fill="#5E4B7E"/><circle cx="256" cy="200" r="86" fill="none" stroke="#F3C1D9" stroke-width="24"/><circle cx="204" cy="290" r="86" fill="none" stroke="#B7E3D8" stroke-width="24"/><circle cx="308" cy="290" r="86" fill="none" stroke="#BFD3EE" stroke-width="24"/></svg>'),sizes:"512x512",type:"image/svg+xml",purpose:"any maskable"}]};
+      var ml=document.createElement('link');ml.rel='manifest';ml.href=URL.createObjectURL(new Blob([JSON.stringify(man)],{type:'application/manifest+json'}));
+      if(old&&old.parentNode)old.parentNode.removeChild(old);
+      document.head.appendChild(ml);
+    }catch(e){}
+  }
+  function tidyUrl(){}
+  if(acc!=='locked'){
+    if(acc.indexOf('key:')===0)keepKey(acc.slice(4));
+    else if(acc==='legacy')keepKey(qs||LEGACY);
+    return;
+  }
+
+  var css='#tmlock{position:fixed;inset:0;z-index:99990;background:linear-gradient(160deg,#5E4B7E,#2F2645);color:#fff;display:flex;align-items:center;justify-content:center;padding:20px;overflow:auto;font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}'
+   +'#tmlock .c{max-width:400px;width:100%;text-align:center}'
+   +'#tmlock h1{font:600 28px/1.2 Georgia,serif;margin:0 0 10px}'
+   +'#tmlock p{margin:0 0 14px;color:rgba(255,255,255,.88)}'
+   +'#tmlock .buy{display:block;background:#fff;color:#45375F;font-weight:800;font-size:18px;text-decoration:none;padding:15px;border-radius:999px;margin:18px 0 8px}'
+   +'#tmlock .small{font-size:14px;color:rgba(255,255,255,.75)}'
+   +'#tmlock .box{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);border-radius:18px;padding:18px;margin-top:22px;text-align:left}'
+   +'#tmlock label{font-weight:700;display:block;margin-bottom:8px}'
+   +'#tmlock input{width:100%;box-sizing:border-box;font:600 18px/1 ui-monospace,Menlo,monospace;letter-spacing:.06em;text-transform:uppercase;padding:13px 12px;border-radius:12px;border:0;color:#2F2A38;background:#fff}'
+   +'#tmlock button{width:100%;margin-top:10px;padding:13px;border-radius:999px;border:2px solid #fff;background:transparent;color:#fff;font-weight:800;font-size:16px;cursor:pointer}'
+   +'#tmlock .msg{min-height:1.5em;margin:10px 0 0;font-size:14px}'
+   +'#tmlock ul{list-style:none;padding:0;margin:0 0 4px;font-size:15px}#tmlock li{margin:4px 0}'
+   +'#tmlock .box,#tmlock .box label,#tmlock .box input,#tmlock .box button,#tmlock .box p{display:block!important;width:100%!important;max-width:none!important;position:static!important;float:none!important;flex:none!important;min-width:0!important;height:auto!important;box-sizing:border-box!important}'
+   +'#tmlock .box{display:block!important;grid-template-columns:none!important}';
+  var st=document.createElement('style');st.textContent=css;document.head.appendChild(st);
+  var d=document.createElement('div');d.id='tmlock';d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');d.setAttribute('aria-labelledby','tmlockh');
+  d.innerHTML='<div class="c">'
+   +'<h1 id="tmlockh">Unlock TrinityMate</h1>'
+   +'<p>One tracker for MCAS, EDS and POTS. A one-off purchase, with no subscription and no account.</p>'
+   +'<ul><li>Everything stays on your device</li><li>Works on iPhone, Android and computer</li><li>14-day money-back guarantee</li></ul>'
+   +'<a class="buy" href="'+BUY+'">Buy for £11</a>'
+   +'<div class="small">Your unlock key arrives by email straight away.</div>'
+   +'<form class="box" id="tmlockf" novalidate><label for="tmlockk">Already bought? Enter your unlock key</label>'
+   +'<input id="tmlockk" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="TM-XXXX-XXXX-XXXX" inputmode="text">'
+   +'<button type="submit">Unlock</button><p class="msg" id="tmlockm" aria-live="polite"></p>'
+   +'<p class="small" style="margin:6px 0 0">Can’t find it? Search your email for “TrinityMate”. If you bought on Etsy, use the link in your download.</p></form>'
+   +'</div>';
+  function mount(){(document.body||document.documentElement).appendChild(d);document.documentElement.style.overflow='hidden';}
+  if(document.body)mount();else document.addEventListener('DOMContentLoaded',mount);
+  var msg=function(t){var m=document.getElementById('tmlockm');if(m)m.textContent=t;};
+  function tryKey(raw,auto){
+    return check(raw).then(function(ok){
+      if(ok){set(ACC,'key:'+clean(raw));keepKey(raw);document.documentElement.style.overflow='';d.parentNode&&d.parentNode.removeChild(d);return true;}
+      if(ok===null)msg('Please open TrinityMate from its web link to unlock it.');
+      else msg(auto?'That unlock link didn’t work. Please type your key below.':'That key doesn’t look right. Please check it and try again.');
+      return false;
+    });
+  }
+  d.addEventListener('submit',function(e){e.preventDefault();tryKey(document.getElementById('tmlockk').value,false);});
+  if(qs){var i=document.getElementById('tmlockk');if(i)i.value=qs;tryKey(qs,true);}
+})();
+</script>
 </body>
 </html>
